@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">GestureVol</string>
+    <string name="brand">GESTUREVOL</string>
+    <string name="tagline">Touch-free audio control</string>
+    <string name="camera_preview_desc">Camera preview with hand landmark overlay</string>
+    <string name="camera_ready">Camera is off. Start tracking when you are ready.</string>
+    <string name="camera_permission_denied">Camera permission is needed for hand tracking.</string>
+    <string name="camera_loading">Loading on-device hand tracking</string>
+    <string name="camera_ready_to_track">Camera ready. Show one hand to begin.</string>
+    <string name="camera_start_failed">Could not start the camera: %1$s</string>
+    <string name="camera_no_device">This device does not have a usable camera.</string>
+    <string name="camera_stopped">Camera stopped. Android media volume is unchanged.</string>
+    <string name="no_hand_detected">No hand detected. Keep your hand visible in the camera.</string>
+    <string name="hand_detected">Hand detected. Pinch or spread to adjust Android media volume.</string>
+    <string name="tracking_error_unknown">Unknown tracking error.</string>
+    <string name="tracking_error_format">Tracking error: %1$s</string>
+    <string name="volume_label">Android media volume</string>
+    <string name="volume_initial">0%</string>
+    <string name="volume_percent">%1$d%%</string>
+    <string name="distance_label">Pinch distance: not available</string>
+    <string name="distance_format">Pinch distance: %1$d px</string>
+    <string name="overlay_distance_format">%1$d px</string>
+    <string name="start_camera">Start camera tracking</string>
+    <string name="stop_camera">Stop camera tracking</string>
+    <string name="privacy_note">Hand tracking runs on this device. Camera frames are not uploaded.</string>
+    <string name="tracking_hint">Move your thumb and index finger apart to raise volume.</string>
+</resources>

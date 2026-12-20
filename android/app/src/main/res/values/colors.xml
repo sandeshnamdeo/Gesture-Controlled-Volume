@@ -1,0 +1,8 @@
+<resources>
+    <color name="background">#090A0E</color>
+    <color name="preview_background">#050507</color>
+    <color name="orange">#FF4D1A</color>
+    <color name="orange_bright">#FF6A2B</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#AAB3C1</color>
+</resources>
