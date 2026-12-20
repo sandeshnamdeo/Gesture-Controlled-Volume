@@ -1,0 +1,13 @@
+# Virtual environments
+.venv/
+.venv-1/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Build artifacts and packaged executables
+build/
+dist/
+*.zip
+*.exe
