@@ -38,13 +38,13 @@ PipeWire systems need the PulseAudio compatibility service.
 Windows:
 
 ```powershell
-python main.py
+python Gesturesensing.py
 ```
 
 macOS or Linux:
 
 ```bash
-python main.py
+python Gesturesensing.py
 ```
 
 Allow camera access if prompted. At startup, hold your thumb and index finger
@@ -68,7 +68,7 @@ same virtual environment, then run:
 
 ```bash
 python -m pip install pyinstaller
-python -m PyInstaller --noconfirm --clean --onedir --name GestureControlledVolume --collect-all mediapipe main.py
+python -m PyInstaller --noconfirm --clean --onedir --name GestureControlledVolume --collect-all mediapipe Gesturesensing.py
 ```
 
 Share the complete folder created under `dist`, not just the executable.
