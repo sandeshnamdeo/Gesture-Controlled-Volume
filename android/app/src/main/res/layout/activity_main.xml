@@ -56,6 +56,18 @@
             android:id="@+id/handOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/backgroundMessage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="24dp"
+            android:text="@string/background_camera_message"
+            android:textAlignment="center"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout
@@ -112,6 +124,18 @@
         android:text="@string/start_camera"
         android:textColor="@color/text_primary"
         android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/backgroundToggle"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/orange_bright"
+        android:minHeight="48dp"
+        android:text="@string/continue_in_background"
+        android:textColor="@color/text_primary"
+        android:textStyle="bold"
+        android:visibility="gone" />
 
     <TextView
         android:layout_width="match_parent"

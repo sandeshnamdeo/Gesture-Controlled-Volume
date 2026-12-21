@@ -1,10 +1,15 @@
 package com.sandesh.gesturevol;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.PointF;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -52,7 +57,10 @@ public final class MainActivity extends ComponentActivity {
     private TextView distanceValue;
     private SeekBar volumeSeekBar;
     private Button cameraToggle;
+    private Button backgroundToggle;
+    private TextView backgroundMessage;
     private ActivityResultLauncher<String> cameraPermissionLauncher;
+    private ActivityResultLauncher<String> notificationPermissionLauncher;
     private ProcessCameraProvider cameraProvider;
     private ImageAnalysis imageAnalysis;
     private HandLandmarker handLandmarker;
@@ -62,6 +70,39 @@ public final class MainActivity extends ComponentActivity {
     private volatile float smoothedVolumePercent;
     private boolean cameraRunning;
     private boolean startingCamera;
+    private boolean backgroundRunning;
+    private boolean pendingBackgroundStart;
+    private boolean trackingReceiverRegistered;
+
+    private final BroadcastReceiver trackingStatusReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            boolean running = intent.getBooleanExtra(
+                    CameraTrackingService.EXTRA_RUNNING,
+                    false
+            );
+            updateBackgroundMode(running);
+
+            String status = intent.getStringExtra(CameraTrackingService.EXTRA_STATUS);
+            if (status != null) {
+                trackingStatus.setText(status);
+            }
+
+            int distance = intent.getIntExtra(CameraTrackingService.EXTRA_DISTANCE, -2);
+            if (distance == -1) {
+                distanceValue.setText(R.string.distance_label);
+            } else if (distance >= 0) {
+                distanceValue.setText(getString(R.string.distance_format, distance));
+            }
+
+            int volume = intent.getIntExtra(CameraTrackingService.EXTRA_VOLUME, -1);
+            if (volume >= 0) {
+                volumeSeekBar.setProgress(volume);
+                int percent = Math.round(volume * 100f / maxVolume);
+                volumeValue.setText(getString(R.string.volume_percent, percent));
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,6 +134,8 @@ public final class MainActivity extends ComponentActivity {
         distanceValue = findViewById(R.id.distanceValue);
         volumeSeekBar = findViewById(R.id.volumeSeekBar);
         cameraToggle = findViewById(R.id.cameraToggle);
+        backgroundToggle = findViewById(R.id.backgroundToggle);
+        backgroundMessage = findViewById(R.id.backgroundMessage);
         cameraPreview.setScaleType(PreviewView.ScaleType.FILL_CENTER);
 
         maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
@@ -129,8 +172,22 @@ public final class MainActivity extends ComponentActivity {
                     }
                 }
         );
+        notificationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    boolean shouldStart = pendingBackgroundStart;
+                    pendingBackgroundStart = false;
+                    if (shouldStart && granted) {
+                        startBackgroundTracking();
+                    } else if (shouldStart) {
+                        trackingStatus.setText(R.string.notification_permission_required);
+                    }
+                }
+        );
         cameraToggle.setOnClickListener(view -> {
-            if (cameraRunning) {
+            if (backgroundRunning || CameraTrackingService.isRunning()) {
+                stopBackgroundTracking();
+            } else if (cameraRunning) {
                 stopCamera();
             } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                     == PackageManager.PERMISSION_GRANTED) {
@@ -139,6 +196,43 @@ public final class MainActivity extends ComponentActivity {
                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
             }
         });
+        backgroundToggle.setOnClickListener(view -> requestBackgroundTracking());
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ContextCompat.registerReceiver(
+                this,
+                trackingStatusReceiver,
+                new IntentFilter(CameraTrackingService.ACTION_STATUS),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+        trackingReceiverRegistered = true;
+        if (CameraTrackingService.isRunning()) {
+            updateBackgroundMode(true);
+        } else if (backgroundRunning) {
+            updateBackgroundMode(false);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (CameraTrackingService.isRunning()) {
+            updateBackgroundMode(true);
+        } else if (backgroundRunning) {
+            updateBackgroundMode(false);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (trackingReceiverRegistered) {
+            unregisterReceiver(trackingStatusReceiver);
+            trackingReceiverRegistered = false;
+        }
+        super.onStop();
     }
 
     private void startCamera() {
@@ -211,10 +305,12 @@ public final class MainActivity extends ComponentActivity {
             startingCamera = false;
             cameraToggle.setEnabled(true);
             cameraToggle.setText(R.string.stop_camera);
+            backgroundToggle.setVisibility(View.VISIBLE);
             trackingStatus.setText(R.string.camera_ready_to_track);
         } catch (Exception error) {
             startingCamera = false;
             cameraToggle.setEnabled(true);
+            backgroundToggle.setVisibility(View.GONE);
             trackingStatus.setText(getString(
                     R.string.camera_start_failed,
                     errorMessage(error.getMessage())
@@ -309,6 +405,7 @@ public final class MainActivity extends ComponentActivity {
     private void stopCamera() {
         if (cameraProvider != null) {
             cameraProvider.unbindAll();
+            cameraProvider = null;
         }
         cameraRunning = false;
         startingCamera = false;
@@ -316,6 +413,99 @@ public final class MainActivity extends ComponentActivity {
         distanceValue.setText(R.string.distance_label);
         trackingStatus.setText(R.string.camera_stopped);
         cameraToggle.setText(R.string.start_camera);
+        backgroundToggle.setVisibility(View.GONE);
+        cameraPreview.setVisibility(View.VISIBLE);
+        handOverlay.setVisibility(View.VISIBLE);
+        backgroundMessage.setVisibility(View.GONE);
+    }
+
+    private void requestBackgroundTracking() {
+        if (!cameraRunning) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED) {
+            pendingBackgroundStart = true;
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        startBackgroundTracking();
+    }
+
+    private void startBackgroundTracking() {
+        if (!cameraRunning) {
+            return;
+        }
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+            cameraProvider = null;
+        }
+        cameraRunning = false;
+        startingCamera = false;
+        handOverlay.clearHand();
+        cameraExecutor.execute(() -> {
+            if (handLandmarker != null) {
+                handLandmarker.close();
+                handLandmarker = null;
+            }
+        });
+        trackingStatus.setText(R.string.background_starting);
+        try {
+            ContextCompat.startForegroundService(
+                    this,
+                    new Intent(this, CameraTrackingService.class)
+            );
+            updateBackgroundMode(true);
+        } catch (RuntimeException error) {
+            updateBackgroundMode(false);
+            trackingStatus.setText(getString(
+                    R.string.camera_start_failed,
+                    errorMessage(error.getMessage())
+            ));
+        }
+    }
+
+    private void stopBackgroundTracking() {
+        Intent stopIntent = new Intent(this, CameraTrackingService.class)
+                .setAction(CameraTrackingService.ACTION_STOP);
+        startService(stopIntent);
+        updateBackgroundMode(false);
+    }
+
+    private void updateBackgroundMode(boolean running) {
+        boolean wasRunningInBackground = backgroundRunning;
+        backgroundRunning = running;
+        if (running) {
+            cameraRunning = false;
+            startingCamera = false;
+            if (cameraProvider != null) {
+                cameraProvider.unbindAll();
+                cameraProvider = null;
+            }
+            cameraPreview.setVisibility(View.GONE);
+            handOverlay.setVisibility(View.GONE);
+            backgroundMessage.setVisibility(View.VISIBLE);
+            backgroundToggle.setVisibility(View.GONE);
+            cameraToggle.setEnabled(true);
+            cameraToggle.setText(R.string.stop_background_tracking);
+        } else {
+            cameraPreview.setVisibility(View.VISIBLE);
+            handOverlay.setVisibility(View.VISIBLE);
+            backgroundMessage.setVisibility(View.GONE);
+            cameraToggle.setEnabled(true);
+            cameraToggle.setText(cameraRunning
+                    ? R.string.stop_camera
+                    : R.string.start_camera);
+            backgroundToggle.setVisibility(cameraRunning ? View.VISIBLE : View.GONE);
+            if (wasRunningInBackground) {
+                distanceValue.setText(R.string.distance_label);
+                updateVolumeLabel();
+                trackingStatus.setText(R.string.camera_stopped);
+            }
+        }
     }
 
     private void showTrackingError(String message) {

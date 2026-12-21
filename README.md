@@ -75,10 +75,15 @@ hand is detected, the current system volume is left unchanged.
 
 The native Android app is in `android/`. It uses the front camera (or rear
 camera if there is no front camera) and an on-device MediaPipe hand model to
-change the Android **media-stream system volume** while the app is open. It
-supports Android 7.0 (API 24) and newer, requires a camera for gesture
-tracking, and does not upload camera frames. Camera access is requested only
-when you tap **Start camera tracking**.
+change the Android **media-stream system volume**. It supports Android 7.0
+(API 24) and newer, requires a camera for gesture tracking, and does not upload
+camera frames. Camera access is requested only when you tap **Start camera
+tracking**. While tracking in the foreground, you can optionally tap
+**Continue in background** to keep gesture tracking active after leaving the
+app. Android requires this mode to run as a camera foreground service with an
+ongoing notification; allow notifications when prompted, and use the app or the
+notification's **Stop** action to end it. Force-stopping GestureVol stops
+tracking.
 
 The gesture maps a thumb-index distance of 30–220 camera pixels to 0–100%
 volume, with EMA smoothing. The on-screen slider can also change the device's
@@ -101,9 +106,8 @@ device with USB debugging enabled:
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-Keep the app in the foreground while using gesture control. A connected
-physical Android device is needed to verify camera tracking and system-volume
-changes on actual hardware.
+A connected physical Android device is needed to verify camera tracking and
+system-volume changes on actual hardware.
 
 ## Web frontend
 
